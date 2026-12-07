@@ -6,7 +6,7 @@ from aiohttp import ClientError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .events import EVENTS_URL, OktagonEvent, parse_events
-from .fightcard import Bout, find_event_page_url, parse_embedded_fight_card
+from .fightcard import Bout, find_event_page_urls, parse_embedded_fight_card
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,13 +42,17 @@ class OktagonCoordinator(DataUpdateCoordinator[list[OktagonEvent]]):
         # The fight card is optional. A missing/changed event detail page must
         # never take down the existing calendar or event sensors.
         self.fight_card = []
-        self.fight_card_url = find_event_page_url(html, events[0].title)
-        if self.fight_card_url:
+        self.fight_card_url = None
+        for url in find_event_page_urls(html, events[0].title):
             try:
-                async with session.get(self.fight_card_url, timeout=20) as detail_response:
+                async with session.get(url, timeout=20) as detail_response:
                     detail_response.raise_for_status()
                     detail_html = await detail_response.text()
                 self.fight_card = parse_embedded_fight_card(detail_html)
+                if self.fight_card:
+                    self.fight_card_url = url
+                    break
+                _LOGGER.debug("No embedded fights at %s", url)
             except (ClientError, TimeoutError) as err:
-                _LOGGER.warning("Fight card temporarily unavailable: %s", err)
+                _LOGGER.warning("Fight card candidate %s unavailable: %s", url, err)
         return events

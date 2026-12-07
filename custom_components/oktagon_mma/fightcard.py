@@ -164,7 +164,7 @@ def parse_visible_fight_card(html: str) -> list[Bout]:
     return bouts
 
 
-def find_event_page_url(html: str, event_title: str) -> str | None:
+def find_event_page_urls(html: str, event_title: str) -> list[str]:
     """Find an event link explicitly present in the official overview.
 
     Prefer a detail page on oktagonmma.com, otherwise accept the event page
@@ -178,7 +178,7 @@ def find_event_page_url(html: str, event_title: str) -> str | None:
     oktagon = re.match(r"^OKTAGON ([0-9]+)\b", title, re.I)
     tipsport = re.match(r"^TIPSPORT CAGE GAME\s+(\d+)\b", title, re.I)
     if not oktagon and not tipsport:
-        return None
+        return []
 
     if oktagon:
         slug_prefix = f"oktagon-{oktagon.group(1)}"
@@ -213,7 +213,22 @@ def find_event_page_url(html: str, event_title: str) -> str | None:
         slug = match.group(1)
         candidates.append((1, f"https://oktagonmma.com/de/events/{slug}/"))
 
-    return min(candidates)[1] if candidates else None
+    # Prefer canonical event pages over timing/information variants.
+    def priority(candidate):
+        rank, url = candidate
+        path = urlparse(url).path.rstrip("/")
+        return (path.endswith("-time"), rank, url)
+
+    urls = []
+    for _, url in sorted(candidates, key=priority):
+        if url not in urls:
+            urls.append(url)
+    return urls
+
+
+def find_event_page_url(html: str, event_title: str) -> str | None:
+    urls = find_event_page_urls(html, event_title)
+    return urls[0] if urls else None
 
 class _NextData(HTMLParser):
     """Read Next.js server-side JSON without executing scripts."""
