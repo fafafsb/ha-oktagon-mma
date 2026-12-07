@@ -120,3 +120,14 @@ def test_tipsport_slug_from_embedded_data():
 def test_tipsport_does_not_match_other_number():
     html = '<a href="/de/events/tipsport-cage-game-20/">Other</a>'
     assert find_event_page_url(html, "TIPSPORT CAGE GAME 2") is None
+
+
+def test_oktagon_100_prefers_canonical_page():
+    from fightcard import find_event_page_urls
+    html = '<a href="/de/events/oktagon-100-prague-time/">Time</a>' + '{"slug":"oktagon-100-prague"}'
+    urls = find_event_page_urls(html, "OKTAGON 100: JOTKO VS. MURADOV")
+    assert urls == [
+        "https://oktagonmma.com/de/events/oktagon-100-prague/",
+        "https://oktagonmma.com/de/events/oktagon-100-prague-time/",
+    ]
+    assert find_event_page_url(html, "OKTAGON 100") == urls[0]
