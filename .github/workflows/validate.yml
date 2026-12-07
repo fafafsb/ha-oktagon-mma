@@ -272,4 +272,8 @@ jobs:
                       print(bout.fighter_one, "vs", bout.fighter_two)
               except Exception as exc:
                   print(url, repr(exc))
+          resolved = find_event_page_url(overview, "OKTAGON 100: JOTKO VS. MURADOV")
+          assert resolved and not resolved.rstrip("/").endswith("-time"), resolved
+          _, selected_html = get(resolved)
+          assert parse_embedded_fight_card(selected_html), "Selected OKTAGON 100 page has no fights"
           PY
