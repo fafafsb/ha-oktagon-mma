@@ -245,3 +245,31 @@ jobs:
                       if any(word in key.lower() for word in ("image", "photo", "picture", "avatar", "portrait", "media", "thumbnail")):
                           print("PORTRAIT FIELD", key, repr(value)[:1000])
           PY
+
+      - name: Diagnose OKTAGON 100 live payload
+        run: |
+          python - <<'PY'
+          import sys, urllib.request, re
+          from pathlib import Path
+          sys.path.insert(0, str(Path("custom_components/oktagon_mma").resolve()))
+          from fightcard import find_event_page_url, parse_embedded_fight_card, _NextData
+          from events import EVENTS_URL
+          def get(url):
+              with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent":"Mozilla/5.0"}), timeout=25) as r:
+                  return r.geturl(), r.read().decode("utf-8", errors="replace")
+          _, overview = get(EVENTS_URL)
+          print("Resolved:", find_event_page_url(overview, "OKTAGON 100: JOTKO VS. MURADOV"))
+          print("Overview slugs:", sorted(set(re.findall(r"oktagon-100[a-z0-9-]*", overview, re.I)))[:30])
+          for lang in ("en", "de"):
+              url = f"https://oktagonmma.com/{lang}/events/oktagon-100-prague/"
+              try:
+                  final, html = get(url)
+                  parser = _NextData()
+                  parser.feed(html)
+                  bouts = parse_embedded_fight_card(html)
+                  print(final, "HTML bytes", len(html), "Next data bytes", len("".join(parser.parts)), "bouts", len(bouts))
+                  for bout in bouts:
+                      print(bout.fighter_one, "vs", bout.fighter_two)
+              except Exception as exc:
+                  print(url, repr(exc))
+          PY
